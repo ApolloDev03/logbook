@@ -21,6 +21,31 @@ export default function ResetPassword() {
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Password validation rules
+  const passwordRules = [
+    {
+      label: "Password must be at least 12 characters.",
+      valid: newPassword.length >= 12,
+    },
+    {
+      label: "At least 1 capital letter (A-Z).",
+      valid: /[A-Z]/.test(newPassword),
+    },
+    {
+      label: "At least 1 special character (!, @, #, $, etc.).",
+      valid: /[^A-Za-z0-9\s]/.test(newPassword),
+    },
+    {
+      label: "At least 1 number (0-9).",
+      valid: /[0-9]/.test(newPassword),
+    },
+  ];
+
+  // All conditions must be satisfied
+  const isNewPasswordValid = passwordRules.every(
+    (rule) => rule.valid
+  );
+
   useEffect(() => {
     const savedMode = JSON.parse(localStorage.getItem("darkMode") || "false");
     setDarkMode(savedMode);
@@ -49,6 +74,16 @@ export default function ResetPassword() {
 
     if (!newPassword.trim()) {
       const msg = "Please enter new password.";
+      setError(msg);
+      setSuccessMessage("");
+      toast.error(msg);
+      return;
+    }
+
+    // Check all password requirements before API submission
+    if (!isNewPasswordValid) {
+      const msg = "New password must meet all password requirements.";
+
       setError(msg);
       setSuccessMessage("");
       toast.error(msg);
@@ -136,6 +171,7 @@ export default function ResetPassword() {
                     </div>
                   )}
 
+
                   {/* New Password */}
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
@@ -152,12 +188,16 @@ export default function ResetPassword() {
                           setSuccessMessage("");
                         }}
                         placeholder="Enter new password"
+                        autoComplete="new-password"
+                        aria-describedby="reset-password-requirements"
                         className="h-11 w-full rounded-lg border border-gray-300 bg-[#e8f3ff] py-2.5 pl-4 pr-11 text-sm text-gray-800 shadow-sm placeholder:text-gray-400 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
                       />
 
+                      {/* Existing Eye Icon */}
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                         className="absolute right-4 top-1/2 z-30 -translate-y-1/2 cursor-pointer text-gray-400"
                       >
                         {showPassword ? (
@@ -167,12 +207,52 @@ export default function ResetPassword() {
                         )}
                       </button>
                     </div>
+
+                    {/* Password Requirements Note Card */}
+                    <div
+                      id="reset-password-requirements"
+                      className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800/50"
+                    >
+                      <h4 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white">
+                        Password Requirements
+                      </h4>
+
+                      <div className="space-y-2.5">
+                        {passwordRules.map((rule, index) => (
+                          <div
+                            key={index}
+                            className="flex items-start gap-2.5"
+                          >
+                            {/* Requirement Status Icon */}
+                            <span
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${rule.valid
+                                ? "bg-green-100 text-green-600"
+                                : "bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
+                                }`}
+                            >
+                              {rule.valid ? "✓" : "○"}
+                            </span>
+
+                            {/* Requirement Text */}
+                            <span
+                              className={`text-sm leading-5 ${rule.valid
+                                ? "font-medium text-green-600 dark:text-green-400"
+                                : "text-gray-500 dark:text-gray-400"
+                                }`}
+                            >
+                              {rule.label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
+
 
                   {/* Button */}
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || !isNewPasswordValid}
                     className="flex w-full items-center justify-center rounded-lg btn-primary px-4 py-3 text-sm font-medium text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {loading ? "Resetting..." : "Set Password"}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { FiEdit2, FiX } from "react-icons/fi";
+import { FiEdit2, FiX, FiEye, FiEyeOff } from "react-icons/fi";
 
 import userImg from "../assets/images/user/owner.jpg";
 import Breadcrumb from "../components/ui/Breadcrumb";
@@ -814,11 +814,11 @@ function AddressModal({ profile, onClose, onRefresh }) {
     setNewCityName("");
 
     if (!isSelectedUK && countryid) {
-     await getStateList(countryid);
+      await getStateList(countryid);
     }
 
     if (isSelectedUK) {
-     await getCityList("37");
+      await getCityList("37");
     }
   };
 
@@ -832,7 +832,7 @@ function AddressModal({ profile, onClose, onRefresh }) {
     }));
 
     if (stateid) {
-     await getCityList(stateid);
+      await getCityList(stateid);
     }
   };
 
@@ -1046,6 +1046,7 @@ function AddressModal({ profile, onClose, onRefresh }) {
   );
 }
 
+
 function ChangePasswordModal({ onClose }) {
   const [formData, setFormData] = useState({
     old_password: "",
@@ -1055,6 +1056,9 @@ function ChangePasswordModal({ onClose }) {
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
 
+  const [showOldPassword, setShowOldPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+
   const handleChange = (e) => {
     setFormData((prev) => ({
       ...prev,
@@ -1062,7 +1066,34 @@ function ChangePasswordModal({ onClose }) {
     }));
   };
 
+  // New password validation rules
+  const newPassword = formData.new_password;
+
+  const passwordRules = [
+    {
+      label: "Password must be at least 12 characters.",
+      valid: newPassword.length >= 12,
+    },
+    {
+      label: "At least 1 capital letter (A-Z).",
+      valid: /[A-Z]/.test(newPassword),
+    },
+    {
+      label: "At least 1 special character (!, @, #, $, etc.).",
+      valid: /[^A-Za-z0-9\s]/.test(newPassword),
+    },
+    {
+      label: "At least 1 number (0-9).",
+      valid: /[0-9]/.test(newPassword),
+    },
+  ];
+
+  const isNewPasswordValid = passwordRules.every(
+    (rule) => rule.valid
+  );
+
   const handleSave = async () => {
+    // Existing old password validation unchanged
     if (!formData.old_password.trim()) {
       toast.error("Old password is required");
       return;
@@ -1070,6 +1101,14 @@ function ChangePasswordModal({ onClose }) {
 
     if (!formData.new_password.trim()) {
       toast.error("New password is required");
+      return;
+    }
+
+    // Check all new password conditions before API call
+    if (!isNewPasswordValid) {
+      toast.error(
+        "New password must meet all password requirements."
+      );
       return;
     }
 
@@ -1091,11 +1130,14 @@ function ChangePasswordModal({ onClose }) {
         toast.success(
           res.data.message || "Password changed successfully"
         );
+
         onClose();
         localStorage.clear();
         navigate("/signin", { replace: true });
       } else {
-        toast.error(res.data?.message || "Failed to change password");
+        toast.error(
+          res.data?.message || "Failed to change password"
+        );
       }
     } catch (error) {
       toast.error(
@@ -1109,32 +1151,108 @@ function ChangePasswordModal({ onClose }) {
   return (
     <ModalWrapper title="Change Password" onClose={onClose}>
       <div className="grid grid-cols-1 gap-5">
+        {/* Old Password - No changes */}
+
         <div>
           <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">
             Old Password
           </label>
 
-          <input
-            type="password"
-            name="old_password"
-            value={formData.old_password}
-            onChange={handleChange}
-            className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm shadow-sm focus:border-blue-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-          />
+          <div className="relative">
+            <input
+              type={showOldPassword ? "text" : "password"}
+              name="old_password"
+              value={formData.old_password}
+              onChange={handleChange}
+              autoComplete="current-password"
+              className="h-11 w-full rounded-lg border border-gray-300 px-4 pr-12 text-sm shadow-sm focus:border-blue-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowOldPassword((prev) => !prev)}
+              aria-label={showOldPassword ? "Hide old password" : "Show old password"}
+              title={showOldPassword ? "Hide Password" : "Show Password"}
+              className="absolute inset-y-0 right-3 flex items-center justify-center text-gray-400 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-white"
+            >
+              {showOldPassword ? (
+                <FiEyeOff size={19} />
+              ) : (
+                <FiEye size={19} />
+              )}
+            </button>
+          </div>
         </div>
 
+
+        {/* New Password */}
         <div>
           <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">
             New Password
           </label>
 
-          <input
-            type="password"
-            name="new_password"
-            value={formData.new_password}
-            onChange={handleChange}
-            className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm shadow-sm focus:border-blue-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-          />
+          <div className="relative">
+            <input
+              type={showNewPassword ? "text" : "password"}
+              name="new_password"
+              value={formData.new_password}
+              onChange={handleChange}
+              autoComplete="new-password"
+              aria-describedby="password-requirements"
+              className="h-11 w-full rounded-lg border border-gray-300 px-4 pr-12 text-sm shadow-sm focus:border-blue-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowNewPassword((prev) => !prev)}
+              aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+              title={showNewPassword ? "Hide Password" : "Show Password"}
+              className="absolute inset-y-0 right-3 flex items-center justify-center text-gray-400 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-white"
+            >
+              {showNewPassword ? (
+                <FiEyeOff size={19} />
+              ) : (
+                <FiEye size={19} />
+              )}
+            </button>
+          </div>
+
+          {/* Password requirements note */}
+          <div
+            id="password-requirements"
+            className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800/50"
+          >
+            <h4 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white">
+              Password Requirements
+            </h4>
+
+            <div className="space-y-2.5">
+              {passwordRules.map((rule, index) => (
+                <div
+                  key={index}
+                  className="flex items-start gap-2.5"
+                >
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${rule.valid
+                      ? "bg-green-100 text-green-600"
+                      : "bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
+                      }`}
+                  >
+                    {rule.valid ? "✓" : "○"}
+                  </span>
+
+                  <span
+                    className={`text-sm leading-5 ${rule.valid
+                      ? "font-medium text-green-600 dark:text-green-400"
+                      : "text-gray-500 dark:text-gray-400"
+                      }`}
+                  >
+                    {rule.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1142,10 +1260,12 @@ function ChangePasswordModal({ onClose }) {
         onClose={onClose}
         onSave={handleSave}
         saving={saving}
+        disableSave={!isNewPasswordValid}
       />
     </ModalWrapper>
   );
 }
+
 
 function getCountryId(item) {
   return item?.countryid || item?.country_id || item?.id || "";
@@ -1232,28 +1352,28 @@ function SelectInput({
       </label>
 
       <div className="relative">
-      <select
-        name={name}
-        value={value || ""}
-        onChange={onChange}
-        disabled={disabled || loading}
-        className="h-11 w-full appearance-none rounded-lg border border-gray-300 px-4 pr-11 text-sm text-gray-800 shadow-sm focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:disabled:bg-gray-800"
-      >
-        <option value="">{loading ? "Loading..." : placeholder}</option>
-        {showOtherOption && <option value="other">Other</option>}
-        {options?.map((item, index) => {
-          const optionValue = String(getValue(item));
-          const optionLabel = getLabel(item);
+        <select
+          name={name}
+          value={value || ""}
+          onChange={onChange}
+          disabled={disabled || loading}
+          className="h-11 w-full appearance-none rounded-lg border border-gray-300 px-4 pr-11 text-sm text-gray-800 shadow-sm focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:disabled:bg-gray-800"
+        >
+          <option value="">{loading ? "Loading..." : placeholder}</option>
+          {showOtherOption && <option value="other">Other</option>}
+          {options?.map((item, index) => {
+            const optionValue = String(getValue(item));
+            const optionLabel = getLabel(item);
 
-          return (
-            <option key={`${optionValue}-${index}`} value={optionValue}>
-              {optionLabel}
-            </option>
-          );
-        })}
-        
-      </select>
-      <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
+            return (
+              <option key={`${optionValue}-${index}`} value={optionValue}>
+                {optionLabel}
+              </option>
+            );
+          })}
+
+        </select>
+        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
           <svg
             className="h-5 w-5"
             viewBox="0 0 20 20"
@@ -1273,7 +1393,7 @@ function SelectInput({
   );
 }
 
-function ModalActions({ onClose, onSave, saving }) {
+function ModalActions({ onClose, onSave, saving, disableSave = false, }) {
   return (
     <div className="mt-8 flex flex-col-reverse gap-3 sm:mt-12 sm:flex-row sm:justify-end">
       <button
@@ -1287,7 +1407,7 @@ function ModalActions({ onClose, onSave, saving }) {
       <button
         type="button"
         onClick={onSave}
-        disabled={saving}
+        disabled={saving || disableSave}
         className="w-full rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
         {saving ? "Saving..." : "Save Changes"}
