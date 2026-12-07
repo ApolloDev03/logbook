@@ -330,6 +330,7 @@ export default function SignIn() {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [accountLocked, setAccountLocked] = useState(false);
 
   useEffect(() => {
     const savedMode = JSON.parse(localStorage.getItem("darkMode") || "false");
@@ -374,6 +375,9 @@ export default function SignIn() {
       const userData = response?.data?.data;
 
       if (!token || !userData) {
+        // Check account lock status returned by login API
+        setAccountLocked(response?.data?.account_locked === true);
+
         const msg = response?.data?.message || "Invalid API response.";
         setError(msg);
         toast.error(msg);
@@ -420,6 +424,8 @@ export default function SignIn() {
 
       navigate(redirectPath, { replace: true });
     } catch (err) {
+      // Also handle HTTP 400, 401, 403, etc.
+      setAccountLocked(err?.response?.data?.account_locked === true);
       const msg =
         err?.response?.data?.message ||
         err?.response?.data?.error ||
@@ -480,6 +486,7 @@ export default function SignIn() {
                       onChange={(e) => {
                         setEmail(e.target.value);
                         setError("");
+                        setAccountLocked(false);
                       }}
                       placeholder="Enter email"
                       className="h-11 w-full rounded-lg border border-gray-300 bg-[#e8f3ff] px-4 py-2.5 text-sm text-gray-800 shadow-sm placeholder:text-gray-400 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
@@ -557,10 +564,10 @@ export default function SignIn() {
                     </label>
 
                     <a
-                      href="/forgot-password"
+                      href={accountLocked ? "/request-unblock" : "/forgot-password"}
                       className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
                     >
-                      Forgot password?
+                      {accountLocked ? "Admin request to unblock" : "Forgot password?"}
                     </a>
                   </div>
 

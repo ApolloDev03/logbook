@@ -80,6 +80,21 @@ const SendMailIcon = () => (
   </svg>
 );
 
+const UnlockIcon = () => (
+  <svg
+    className="h-5 w-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect x="3" y="11" width="18" height="11" rx="2" />
+    <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+  </svg>
+);
+
 const getToken = () => {
   return localStorage.getItem("auth_token") || "";
 };
@@ -174,6 +189,12 @@ export default function Customer() {
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteCustomerId, setDeleteCustomerId] = useState(null);
+
+  // Customer account unlock
+  const [unlockModalOpen, setUnlockModalOpen] = useState(false);
+  const [unlockCustomer, setUnlockCustomer] = useState(null);
+  const [unlockLoading, setUnlockLoading] = useState(false);
+
   const [permission, setPermission] = useState({
     read: 0,
     write: 0,
@@ -205,7 +226,7 @@ export default function Customer() {
     return () => clearTimeout(delayDebounce);
   }, [search, countryId, permission]);
   useEffect(() => {
-    if (viewModalOpen || deleteModalOpen) {
+    if (viewModalOpen || deleteModalOpen || unlockModalOpen) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -214,7 +235,7 @@ export default function Customer() {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [viewModalOpen, deleteModalOpen]);
+  }, [viewModalOpen, deleteModalOpen, unlockModalOpen]);
 
   const getCountryList = async () => {
     try {
@@ -558,6 +579,94 @@ export default function Customer() {
   };
 
 
+  const openUnlockModal = (customer) => {
+    // Only Admin can unblock accounts
+    if (!permission.isAdmin) return;
+
+    // Show unlock only when account is locked
+    if (Number(customer?.failed_login_attempts) < 3) return;
+
+    // Unlock API needs login user_id, not customer_id
+    const userId = customer?.user_id ?? customer?.user?.id;
+
+    if (userId === null || userId === undefined || userId === "") {
+      toast.error("Customer login User ID not found in the API response.");
+      return;
+    }
+
+    setUnlockCustomer(customer);
+    setUnlockModalOpen(true);
+  };
+
+  const closeUnlockModal = () => {
+    if (unlockLoading) return;
+
+    setUnlockModalOpen(false);
+    setUnlockCustomer(null);
+  };
+
+  const confirmUnlockCustomer = async () => {
+    if (!permission.isAdmin || !unlockCustomer || unlockLoading) return;
+
+    const userId = unlockCustomer?.user_id ?? unlockCustomer?.user?.id;
+
+    if (userId === null || userId === undefined || userId === "") {
+      toast.error("Customer login User ID not found.");
+      return;
+    }
+
+    const token = getToken();
+
+    if (!token) {
+      toast.error("Token not found. Please login again.");
+      return;
+    }
+
+    try {
+      setUnlockLoading(true);
+
+      const response = await axios.post(
+        `${apiUrl}/auth/admin_unlock_user`,
+        {
+          user_id: String(userId),
+        },
+        {
+          headers: getAuthHeaders(),
+        }
+      );
+
+      if (response?.data?.success) {
+        toast.success(
+          response?.data?.message ||
+          "Customer account unblocked successfully."
+        );
+
+        setUnlockModalOpen(false);
+        setUnlockCustomer(null);
+
+        // Refresh existing customer listing
+        await getCustomerList(page, limit);
+      } else {
+        toast.error(
+          response?.data?.message ||
+          "Failed to unblock customer account."
+        );
+      }
+    } catch (error) {
+      console.error("Unlock Customer Error:", error);
+
+      toast.error(
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        "Failed to unblock customer account."
+      );
+    } finally {
+      setUnlockLoading(false);
+    }
+  };
+
+
+
   return (
     <>
       <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
@@ -655,7 +764,13 @@ export default function Customer() {
                 </tr>
               ) : customers.length > 0 ? (
                 customers.map((customer) => (
-                  <tr key={customer.customer_id} className="table-row">
+                  <tr
+                    key={customer.customer_id}
+                    className={`table-row ${Number(customer.failed_login_attempts) >= 3
+                      ? "!bg-red-200 hover:!bg-red-300 dark:!bg-red-900/60 dark:hover:!bg-red-900/80"
+                      : ""
+                      }`}
+                  >
                     <td
                       onClick={() => openViewModal(customer.customer_id)}
                       className="px-6 py-4 text-sm cursor-pointer whitespace-nowrap font-medium text-blue-600 "
@@ -744,10 +859,23 @@ export default function Customer() {
                                 <SendMailIcon />
                               )}
                             </button>
-
-                            
                           </>
                         )}
+
+                        {/* Unlock - Admin only, locked customers only */}
+                        {permission.isAdmin &&
+                          Number(customer.failed_login_attempts) >= 3 && (
+                            <button
+                              type="button"
+                              title="Unblock Account"
+                              aria-label={`Unblock account for ${customer.customer_company_name || customer.customer_name
+                                }`}
+                              onClick={() => openUnlockModal(customer)}
+                              className="text-red-600 transition-colors hover:text-red-800"
+                            >
+                              <UnlockIcon />
+                            </button>
+                          )}
                       </div>
                     </td>
                   </tr>
@@ -1040,6 +1168,70 @@ export default function Customer() {
           </div>
         </div>
       )}
+
+
+      {/* Unblock Customer Confirmation Popup */}
+      {unlockModalOpen && unlockCustomer && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-900/45 px-4 backdrop-blur-[1px]">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-6">
+
+            {/* Theme Red Unlock Icon */}
+            <div className="btn-primary mb-4 flex !h-12 !w-12 items-center justify-center !rounded-full !p-0 !text-white">
+              <UnlockIcon />
+            </div>
+
+            <h3 className="mb-3 text-lg font-semibold text-gray-900 dark:text-white sm:text-xl">
+              Unblock Customer Account
+            </h3>
+
+            <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+              Are you sure you want to unblock the account for{" "}
+              <span className="font-semibold text-gray-900 dark:text-white">
+                {unlockCustomer.customer_company_name ||
+                  unlockCustomer.customer_name ||
+                  "this customer"}
+              </span>
+              ?
+            </p>
+
+            <p className="mb-6 break-words text-sm text-gray-500 dark:text-gray-400">
+              {unlockCustomer.customer_email}
+            </p>
+
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+
+              {/* Cancel */}
+              <button
+                type="button"
+                onClick={closeUnlockModal}
+                disabled={unlockLoading}
+                className="rounded-lg border border-gray-300 px-6 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-70 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                Cancel
+              </button>
+
+              {/* Unblock - Existing Theme Red */}
+              <button
+                type="button"
+                onClick={confirmUnlockCustomer}
+                disabled={unlockLoading}
+                className="btn-primary flex items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {unlockLoading ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    Unblocking...
+                  </>
+                ) : (
+                  "Unblock"
+                )}
+              </button>
+
+            </div>
+          </div>
+        </div>
+      )}
+
     </>
   );
 }

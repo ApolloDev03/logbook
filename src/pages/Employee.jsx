@@ -78,6 +78,21 @@ const SendMailIcon = () => (
   </svg>
 );
 
+const UnlockIcon = () => (
+  <svg
+    className="h-5 w-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect x="3" y="11" width="18" height="11" rx="2" />
+    <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+  </svg>
+);
+
 const getToken = () => {
   return localStorage.getItem("auth_token") || "";
 };
@@ -120,6 +135,11 @@ export default function Employee() {
   const [deleteEmployeeId, setDeleteEmployeeId] = useState(null);
   const authUser = JSON.parse(localStorage.getItem("auth_user") || "{}");
 
+  // Unlock employee states
+  const [unlockModalOpen, setUnlockModalOpen] = useState(false);
+  const [unlockEmployee, setUnlockEmployee] = useState(null);
+  const [unlockLoading, setUnlockLoading] = useState(false);
+
   const currentRoleId = Number(authUser?.role_id || authUser?.role?.id || 0);
 
   const employeePermission = (authUser?.permissions || []).find((item) => {
@@ -153,7 +173,7 @@ export default function Employee() {
   }, [search, filter]);
 
   useEffect(() => {
-    if (viewModalOpen || deleteModalOpen) {
+    if (viewModalOpen || deleteModalOpen || unlockModalOpen) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -162,7 +182,7 @@ export default function Employee() {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [viewModalOpen, deleteModalOpen]);
+  }, [viewModalOpen, deleteModalOpen, unlockModalOpen]);
 
   const getRoleList = async () => {
     try {
@@ -467,6 +487,76 @@ export default function Employee() {
   };
 
 
+  const openUnlockModal = (employee) => {
+    if (!isAdmin || Number(employee?.failed_login_attempts) < 3) {
+      return;
+    }
+
+    setUnlockEmployee(employee);
+    setUnlockModalOpen(true);
+  };
+
+  const closeUnlockModal = () => {
+    if (unlockLoading) return;
+
+    setUnlockModalOpen(false);
+    setUnlockEmployee(null);
+  };
+
+  const confirmUnlockEmployee = async () => {
+    if (!isAdmin || !unlockEmployee?.id || unlockLoading) return;
+
+    const token = getToken();
+
+    if (!token) {
+      toast.error("Token not found. Please login again.");
+      return;
+    }
+
+    try {
+      setUnlockLoading(true);
+
+      const response = await axios.post(
+        `${apiUrl}/auth/admin_unlock_user`,
+        {
+          user_id: String(unlockEmployee.id),
+        },
+        {
+          headers: getAuthHeaders(),
+        }
+      );
+
+      if (response?.data?.success) {
+        toast.success(
+          response?.data?.message ||
+          "Account unblocked successfully."
+        );
+
+        setUnlockModalOpen(false);
+        setUnlockEmployee(null);
+
+        // Refresh employee list using existing API
+        await getEmployeeList(page, limit);
+      } else {
+        toast.error(
+          response?.data?.message ||
+          "Failed to unblock employee account."
+        );
+      }
+    } catch (error) {
+      console.error("Unlock Employee Error:", error);
+
+      toast.error(
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        "Failed to unblock employee account."
+      );
+    } finally {
+      setUnlockLoading(false);
+    }
+  };
+
+
   return (
     <>
       <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
@@ -567,7 +657,13 @@ export default function Employee() {
                 </tr>
               ) : employees.length > 0 ? (
                 employees.map((emp) => (
-                  <tr key={emp.id} className="table-row">
+                  <tr
+                    key={emp.id}
+                    className={`table-row ${Number(emp.failed_login_attempts) >= 3
+                      ? "!bg-red-200 hover:!bg-red-300 dark:!bg-red-900/60 dark:hover:!bg-red-900/80"
+                      : ""
+                      }`}
+                  >
                     <td
                       onClick={() => openViewModal(emp)}
                       className="px-6 py-4 text-sm cursor-pointer whitespace-nowrap font-medium text-blue-600 "
@@ -655,6 +751,19 @@ export default function Employee() {
                                 <SendMailIcon />
                               )}
                             </button>
+
+                            {/* Unlock account - Admin only, locked employees only */}
+                            {isAdmin && Number(emp.failed_login_attempts) >= 3 && (
+                              <button
+                                type="button"
+                                title="Unblock Account"
+                                aria-label={`Unblock account for ${emp.name}`}
+                                onClick={() => openUnlockModal(emp)}
+                                className="text-orange-600 transition-colors hover:text-orange-800"
+                              >
+                                <UnlockIcon />
+                              </button>
+                            )}
                           </>
                         )}
                       </div>
@@ -891,6 +1000,65 @@ export default function Employee() {
           </div>
         </div>
       )}
+
+
+      {/* Unblock Employee Confirmation Popup */}
+      {unlockModalOpen && unlockEmployee && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-900/45 px-4 backdrop-blur-[1px]">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-6">
+
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400">
+  <UnlockIcon />
+</div>
+
+            <h3 className="mb-3 text-lg font-semibold text-gray-900 dark:text-white sm:text-xl">
+              Unblock Employee Account
+            </h3>
+
+            <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+              Are you sure you want to unblock the account for{" "}
+              <span className="font-semibold text-gray-900 dark:text-white">
+                {unlockEmployee.name}
+              </span>
+              ?
+            </p>
+
+            <p className="mb-6 break-words text-sm text-gray-500 dark:text-gray-400">
+              {unlockEmployee.email}
+            </p>
+
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+
+              <button
+                type="button"
+                onClick={closeUnlockModal}
+                disabled={unlockLoading}
+                className="rounded-lg border border-gray-300 px-6 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-70 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={confirmUnlockEmployee}
+                disabled={unlockLoading}
+                className="btn-primary flex items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {unlockLoading ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    Unblocking...
+                  </>
+                ) : (
+                  "Unblock"
+                )}
+              </button>
+
+            </div>
+          </div>
+        </div>
+      )}
+
     </>
   );
 }

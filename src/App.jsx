@@ -41,6 +41,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import NotificationList from "./pages/NotificationList";
 import CompanyLogReport from "./pages/CompanyLogReport";
+import RequestUnblock from "./pages/RequestUnblock";
 
 function getStoredUser() {
   try {
@@ -138,6 +139,15 @@ function AppRoutes() {
           element={
             <AuthRoute>
               <ResetPassword />
+            </AuthRoute>
+          }
+        />
+
+        <Route
+          path="/request-unblock"
+          element={
+            <AuthRoute>
+              <RequestUnblock />
             </AuthRoute>
           }
         />
