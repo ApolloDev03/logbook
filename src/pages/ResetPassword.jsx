@@ -12,6 +12,9 @@ export default function ResetPassword() {
   const [searchParams] = useSearchParams();
 
   const token = searchParams.get("token") || "";
+  // Check whether this is a normal reset or account unlock reset
+  const mode = searchParams.get("mode") || "";
+  const isUnlockMode = mode === "unlock";
 
   const [darkMode, setDarkMode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -95,10 +98,16 @@ export default function ResetPassword() {
       setError("");
       setSuccessMessage("");
 
-      const response = await axios.post(`${apiUrl}/auth/resetPassword`, {
+
+      const apiEndpoint = isUnlockMode
+        ? `${apiUrl}/auth/reset_blocked_user_password`
+        : `${apiUrl}/auth/resetPassword`;
+
+      const response = await axios.post(apiEndpoint, {
         token: token,
         new_password: newPassword,
       });
+
 
       if (response?.data?.success) {
         const msg =
