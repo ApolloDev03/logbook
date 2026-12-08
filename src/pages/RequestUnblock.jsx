@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 
@@ -8,9 +8,18 @@ import logo from "../assets/images/logo/logo-new-dark.png";
 import { apiUrl } from "../config";
 
 export default function RequestUnblock() {
+
+  const location = useLocation();
+
   const [darkMode, setDarkMode] = useState(false);
 
-  const [email, setEmail] = useState("");
+  // const [email, setEmail] = useState("");
+
+  // Autofill the email entered on the Sign In page
+  const [email, setEmail] = useState(
+    () => location.state?.email || ""
+  );
+
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -106,7 +115,7 @@ export default function RequestUnblock() {
 
               <div className="mb-5 sm:mb-8">
                 <h1 className="mb-2 text-[37px] font-semibold leading-tight text-gray-800 dark:text-white/90">
-                  Admin Request to Unblock Account
+                  Request Account Unlock
                 </h1>
 
                 <p className="text-sm text-gray-500 dark:text-gray-400">

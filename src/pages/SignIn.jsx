@@ -356,6 +356,16 @@ export default function SignIn() {
       return;
     }
 
+    // Account locked - redirect to Request Unblock page
+    if (accountLocked) {
+      navigate("/request-unblock", {
+        state: {
+          email: email.trim(),
+        },
+      });
+      return;
+    }
+
     if (!password.trim()) {
       setError("Please enter password.");
       toast.error("Please enter password.");
@@ -563,12 +573,14 @@ export default function SignIn() {
                       Keep me logged in
                     </label>
 
-                    <a
-                      href={accountLocked ? "/request-unblock" : "/forgot-password"}
-                      className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                    >
-                      {accountLocked ? "Admin request to unblock" : "Forgot password?"}
-                    </a>
+                    {!accountLocked && (
+                      <a
+                        href="/forgot-password"
+                        className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                      >
+                        Forgot password?
+                      </a>
+                    )}
                   </div>
 
                   {/* Button */}
@@ -577,7 +589,11 @@ export default function SignIn() {
                     disabled={loading}
                     className="flex w-full items-center justify-center rounded-lg btn-primary px-4 py-3 text-sm font-medium text-white shadow-sm transition  disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    {loading ? "Signing In..." : "Sign In"}
+                    {loading
+                      ? "Signing In..."
+                      : accountLocked
+                        ? "Request Account Unlock"
+                        : "Sign In"}
                   </button>
                 </div>
               </form>
